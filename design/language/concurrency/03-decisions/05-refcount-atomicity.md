@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Settled, with parts open. The analysis is proved and prototyped; its cost in compiled code, and whether edge modes are needed, are measured only once the compiler implements it |
+| Status | Settled, with parts open. The analysis is proved and prototyped, and implemented in a fork of the compiler, where values live across a pause cost no more than others ([what building it showed](../09-implementation.md#what-it-costs-measured)). Whether edge modes are needed is still open |
 | Builds on | [Structured tasks](03-structured-tasks.md), [one meaning per build](04-one-meaning-per-build.md) |
 | Detail | [Atomic Reference Counts Across Tasks](../../concurrency-rc-atomicity.md) (the whole derivation and proofs); main RFC: [Reference counting across tasks](../../concurrency-explicit-suspension.md#reference-counting-across-tasks); shared-state RFC: [Reference counting](../../concurrency-shared-variables.md#reference-counting); models and prototype: [rc-atomicity/](../../rc-atomicity/README.md) |
 
@@ -101,4 +101,6 @@ Needless atomic updates, that is, atomic updates that can't race, counted by the
 
 Per-object marking's lower total comes almost entirely from host data, which this design leaves alone. With lending, children that only read a shared tree make no racing updates at all.
 
-These are counts of events, not timings. Argued, not measured: the cost in compiled code. Step 6 of the implementation plan runs the roc-lang/roc#7718 benchmarks inside `all!` children in ReleaseFast `ParallelTasks` builds, compares points-to with the union-find on real programs, and adds edge modes only if the path-copy residual measurably costs.
+These are counts of events, not timings.
+
+In the compiled implementation, the first version counted every value live across a pause atomically. Linking each saved value to the code that reads it back made such a value cost the same as one that isn't live across a pause, to within noise. Forward-only spawn seeds and mode specialization weren't needed for `Tasks` builds and weren't built ([what building it showed](../09-implementation.md#what-it-costs-measured)). Still not measured: running the roc-lang/roc#7718 benchmarks inside `all!` children in ReleaseFast `ParallelTasks` builds, to compare points-to with the union-find on real programs and to add edge modes only if the path-copy residual measurably costs.

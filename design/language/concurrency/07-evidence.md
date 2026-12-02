@@ -18,8 +18,9 @@ nothing in it runs Roc source.
 It can't tell you how fast any of this is. The Python model counts operations
 (resumes, probes, allocations, status checks), not time, and it doesn't count
 copies. The only timings come from separate C microbenchmarks of hand-lowered
-code, which measure the lowering, not a compiler. They stand only until
-ReleaseFast benchmarks on a reference host replace them.
+code, which measure the lowering, not a compiler. Timings of the compiled
+implementation, which replace them where both exist, are in
+[what building it showed](09-implementation.md#what-it-costs-measured).
 
 > Note that the prototype models the update form and the crash rule from
 > commit 8052017d92, but not the probe form: its probes run the waiter's

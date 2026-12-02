@@ -75,7 +75,7 @@ Every architecture needs its own context switch, in assembly. The prototype has 
 Giving up stacks has real costs, which [decision 2](02-explicit-suspension.md) takes on:
 
 - **The compiler must do the work.** Something has to save a paused task's state. Without a stack to keep, the compiler transforms every procedure that can pause.
-- **Pausing costs grow with depth.** A stackful switch saves a fixed set of registers at any depth. A stackless pause saves only live values, but once per paused procedure. In the microbenchmark below, unwinding is cheaper up to about 16 paused procedures and about equal at 16.
+- **Pausing costs grow with depth.** A stackful switch saves a fixed set of registers at any depth. A stackless pause saves only live values, but once per paused procedure. In the microbenchmark below, unwinding is cheaper up to about 16 paused procedures and about equal at 16. The compiled implementation pays about three times the benchmark's cost per paused frame, measured with a scheduler the benchmark's stackful switch didn't have, so where the two cross in a real runtime isn't known ([what building it showed](../09-implementation.md#what-it-costs-measured)).
 - **Debugging.** A parked stackful task keeps a real stack that a debugger can show. A stackless one doesn't, so debuggers need new tooling to show where it's waiting.
 
 ## Evidence

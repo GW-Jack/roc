@@ -26,27 +26,34 @@ matter for review, and no prototype can settle them.
 | (b) | Contention under `ParallelTasks`: whether spinning, then yielding, is enough for a hot handle, and how a hot handle compares with a task that owns a semaphore | The real runtime |
 | (c) | The cost of probing waiters: about n² pure calls under contention. Options are skipping a waiter whose state equals the one it waited on, or letting a library declare its waiters interchangeable. Separately, waiters that would `Keep` are released one at a time | The real runtime |
 | (e) | Cycles in long-lived tasks. Release frees an abandoned cycle when the last task that held it finishes, so a task that runs for the whole program and keeps making and dropping cycles accumulates them | Programs written against the real runtime, and perhaps a debug diagnostic that reports cells freed by release |
+| (g) | When cancelling a parked task stops its descendants: at once, as [semantics](06-semantics.md) says, or at the task's next resume, as the implementation does. Results agree either way | A decision; the prototype and the compiler can each do either |
+| (h) | Whether a `ParallelTasks` loop whose entries never pause should run them on several threads. The implementation runs them on one | A decision, together with known gap 7 |
 
 Decision (d), about channel ends in states, became moot when queues replaced
 channels. Decision (f), about changing large states in place, is settled in
 [decision 10](03-decisions/10-in-place-updates.md).
 
-The rest wait on implementation steps:
+The implementation answered some questions that waited on it
+([what building it showed](09-implementation.md)):
 
-- whether records from per-task buffers keep their advantage over `roc_alloc`
-  in compiled code;
+- per-task records keep their advantage over `roc_alloc`: a pause costs 20
+  to 124 ns with them and 56 to 616 ns without;
+- reference hosts map tasks onto WASI 0.3 and onto JavaScript promises.
+
+Still open:
+
 - whether points-to analysis beats union-find for atomic counts on real
   programs;
 - whether edge modes are worth adding for shared data that's path-copied;
-- how hosts map tasks onto WASI 0.3 and onto JavaScript promises;
-- crash exits on targets that `src/sljmp` doesn't cover yet, such as 32-bit
-  x86.
+- crash exits on wasm and on targets that `src/sljmp` doesn't cover, such as
+  32-bit targets, where a crash still ends the process.
 
 ## What It Costs
 
-Nothing here has been measured in a Roc compiler. The only measurements are
-microbenchmarks of hand-lowered C (Apple M5 Pro, clang `-O2`), noted below.
-ReleaseFast benchmarks on a reference host will replace these figures.
+Rows marked "compiled" are measured with a ReleaseFast compiler on LLVM, on
+arm64 macOS ([what building it showed](09-implementation.md#what-it-costs-measured)).
+The rest are microbenchmarks of hand-lowered C (Apple M5 Pro, clang `-O2`)
+or estimates.
 
 | Situation | Cost | Measured? |
 |---|---|---|
@@ -54,13 +61,15 @@ ReleaseFast benchmarks on a reference host will replace these figures.
 | A program that can't wait, on a platform without tasks | None in `.lss` builds (see `.boxy` below) | By construction |
 | A program that can wait, on a platform without tasks | A flag check after each call that may reach a wait, and pausing at the waits | Checks on 58% of procedures in the sessions RFC's measurements: within noise natively, 40% to 58% on a wasm kernel made only of calls |
 | An effectful call that doesn't pause | One load and a predictable branch | 2.5% to 5% in a C kernel made only of calls |
-| One pause and resume, two live values per frame | About 5 ns at depth 1, 12 ns at depth 4, 40 ns at depth 16, with records from a per-task buffer; five times as much from `malloc`. A stackful switch costs 21–44 ns over the same depths | In C, not in a compiler |
-| Spawning a child task | One allocation, wake-state setup and a host enqueue: estimated tens of nanoseconds | Estimated |
+| One pause and resume | 20 ns at depth 1, 42 ns at depth 4, 124 ns at depth 16, with each task's record cache and the scheduler's round trip; 56, 167 and 616 ns from `malloc`. About 7 ns per paused frame, against about 2.3 ns in hand-lowered C | Compiled |
+| Spawning a child task | 205 to 446 ns per entry that pauses once, by loop size; 247 ns for a spawned entry, against 14 ns for the same call in order | Compiled |
 | Code size | A save block per call site that can pause, and resume and drop entries, in effectful code only | Estimated |
+| Values live across a pause | No more than other values, to within noise | Compiled |
 | Values shared with child tasks | Nothing under `Tasks`; atomic counts on the positions children may share under `ParallelTasks` | Estimated |
 | `.boxy` builds | A flag check after every erased effectful call, in `Tasks` and `None` builds, even in a `None` build of a program that never waits | Estimated |
+| An update of shared state | 1.2 ns for a `get!`, 1.9 ns for an `update!` of a `U64`, 56 ns per update for two tasks waiting on each other | Compiled |
 | A `Set` with waiters | Probes until the first waiter that wouldn't wait: one pure call each, and no copy of the state | Counted in the prototype, not timed |
-| A store of a state that can hold handles | A walk of the new state to update holder sets, O(n) for a large state full of handles | Estimated |
+| A store of a state that can hold handles | None in the implementation, which keeps no holder sets and releases cycles later instead | By construction |
 | Changing a large state | What changing the same value costs outside a handle, when the new state is built after the decision | Argued |
 
 For I/O-bound work, these costs are small next to the system calls they wrap,
@@ -113,6 +122,9 @@ Each decision record's "What It Costs" section explains its own.
 - **Updates over two handles,** locked in one global order.
 
 ## Implementation Plan
+
+All nine steps are built, in a fork of the compiler. What building them
+changed is in [what building it showed](09-implementation.md).
 
 1. Model the task runtime and host contract, and check them. The prototype has
    done this.

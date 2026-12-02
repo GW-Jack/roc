@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Settled by prototype, on an executable model of the lowering. Its cost in a real compiler is argued, not measured |
+| Status | Settled by prototype, on an executable model of the lowering, and implemented in a fork of the compiler. Pausing is measured there; the rest of the cost is argued ([what building it showed](../09-implementation.md)) |
 | Builds on | [1. Stackful green threads](01-stackful-green-threads.md), which this replaces |
 | Detail | [Suspendability](../../concurrency-explicit-suspension.md#suspendability), [Capture by unwinding](../../concurrency-explicit-suspension.md#capture-by-unwinding), [Cost model](../../concurrency-explicit-suspension.md#cost-model), [Drawbacks](../../concurrency-explicit-suspension.md#drawbacks), [Rationale and alternatives](../../concurrency-explicit-suspension.md#rationale-and-alternatives) |
 
@@ -108,11 +108,13 @@ The drawbacks, without softening:
 - **Waiting costs something on every platform.** A program that can wait, for example on shared state, is compiled for pausing even where the platform schedules nothing, because that's what lets one task wait for another there ([decision 4](04-one-meaning-per-build.md)).
 - **No preemption.** A long pure computation keeps its thread until it finishes, and a cancelled entry stops only at a suspension point.
 - **Debugging.** A parked task has no native stack. Its records name their call sites, so its waiting path can be printed, but debuggers need new tooling to show it.
-- **Hot reload** across a change to a paused procedure's call sites or saved values isn't supported.
+- **Hot reload** across a change to a paused procedure's call sites or saved values isn't supported. In the implementation, a `.boxy` program on a `Tasks` platform lowers whole, so it has no hot reload or fast dev link at all.
+- **Fewer optimizations where a task can pause.** A frame address can't survive a pause, so procedures that may pause get no tail-recursion modulo cons, no return-slot destination variants and no deferred erased calls. The implementation found this; the proposal didn't list it.
 
 ## Evidence
 
 - **The lowering matches a stackful oracle.** The [Python prototype](../../concurrency-prototype/README.md) runs fuzzed programs through an unwinding engine and a stackful engine under the same host and schedule, and requires identical results, effect traces and heap operations. It checks record completeness, ownership (cancelling at every suspension point leaves the heap exact) and resume fidelity on every generated program, under `.lss` and `.boxy`. See [evidence](../07-evidence.md).
 - **Native microbenchmarks.** A hand-lowered C benchmark (Apple M5 Pro, clang `-O2`) puts the flag check at 2.5% to 5% in a kernel made only of calls, and one pause and resume at about 5 ns, 12 ns and 40 ns at depths 1, 4 and 16, with records from a per-task buffer. Records from `malloc` cost five times as much.
 - **Wasm microbenchmarks.** The same benchmark on wasm (V8 in Node, `-O2`) shows the flag check costing 40% to 58% in a kernel made only of calls. Why V8 makes it costly wasn't investigated.
-- **What isn't measured.** These measure hand-lowered code, not a compiler. The rest of the cost model is first-principles estimates, to be replaced by ReleaseFast benchmarks of the real pass on a reference host.
+- **Compiled measurements.** With the implementation (ReleaseFast, LLVM, arm64 macOS, reference platform), one pause and resume costs 20 ns, 42 ns and 124 ns at depths 1, 4 and 16. That includes the scheduler's round trip, and works out to about 7 ns per paused frame, three times the C benchmark's. Records come from a per-task cache; from `malloc` they cost 56 ns, 167 ns and 616 ns. See [what building it showed](../09-implementation.md#what-it-costs-measured).
+- **What isn't measured.** The status check and code size in compiled code. The C figures for those still stand.

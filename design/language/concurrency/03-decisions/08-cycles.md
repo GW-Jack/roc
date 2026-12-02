@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Settled by prototype, with parts open: cycles in long-lived tasks (open decision (e)) and stall detection across roots (open decision (a)) |
+| Status | Settled by prototype, with parts open: cycles in long-lived tasks (open decision (e)) and stall detection across roots (open decision (a)). The implementation releases cycles without holder sets ([below](#what-it-costs)) |
 | Builds on | [Structured tasks](03-structured-tasks.md), [Shared state](06-shared-state.md) |
 | Detail | [What a state can hold](../../concurrency-shared-variables.md#what-a-state-can-hold), [Releasing cells](../../concurrency-shared-variables.md#releasing-cells), [Deadlocks and liveness](../../concurrency-shared-variables.md#deadlocks-and-liveness), [Rationale and alternatives](../../concurrency-shared-variables.md#rationale-and-alternatives), [What the prototype shows](../../concurrency-shared-variables.md#what-the-prototype-shows) |
 
@@ -70,6 +70,7 @@ They also fit the task tree. A cycle's memory is tied to the tasks that used it,
 - **Holder sets over-approximate.** A task stays a holder until it finishes, even after it drops its handle. An abandoned cycle is freed when the last task that held any of its cells finishes, not when the program drops its last handle.
 - **Long-lived tasks accumulate cycles** (open decision (e)). A task that runs for the whole program, such as a server's loop in `main!`, keeps every cycle it makes and drops until it ends, and a `None` build keeps them until the program exits. Such a loop should clear its cells' states first, or run each iteration in a task. Releasing sooner would need to know when a task no longer holds a handle, which no count says for a cycle. Whether real programs hit this, and whether a debug diagnostic that reports cells freed by release is enough, needs programs written against the real runtime.
 - **Stall detection across roots is untested for cells** (open decision (a)). A cell held by another root, or by the host, may still change, so a tree waiting on one isn't stalled. Per-root detection is implemented and tested within one root. Across roots it was tested only for the superseded sessions RFC's ports, which used the same sets; there, detection that ignored other roots' holders crashed requests that would have been served.
+- **The implementation releases later.** The compiled runtime keeps no holder sets and walks no state. Each task has a bit that says whether it stored a handle into an outer task's cell, and a cell is released when the lowest task that hasn't escaped this way ends. It keeps the guarantees (a released cell is unreachable, and every cycle is freed) and removes the O(n) store walk, but a cycle can live until that ancestor ends rather than until its last holder does. See [what building it showed](../09-implementation.md#where-the-implementation-departs-from-the-proposal).
 - **A stall is detected, not prevented.** `Wait` can wait forever when no task that will run again can change the state. That's a bug in the program, and it becomes a crash, not a compile error.
 
 ## Evidence

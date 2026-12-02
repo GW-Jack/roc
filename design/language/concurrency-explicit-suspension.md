@@ -1128,6 +1128,12 @@ measures both, on an Apple M5 Pro with clang at `-O2`:
 - A stackful switch costs 21–44 ns over the same depths, before allocating
   each task's stack. Unwinding is cheaper up to about 16 paused procedures.
 
+> The compiled implementation measures 20, 42 and 124 ns at depths 1, 4 and
+> 16, including the scheduler's round trip: about 7 ns per paused frame, three
+> times this benchmark's. The stackful figures exclude a scheduler, so the
+> depth at which a stackful runtime would win is not known. See
+> [what building it showed](concurrency/09-implementation.md#what-it-costs-measured).
+
 These measure the lowering, not a compiler, and stand until ReleaseFast
 benchmarks on the reference host replace them.
 

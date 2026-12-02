@@ -118,6 +118,10 @@ LIR construction -> ARC -> frame_callables (.boxy) -> tail_drive
 Its output is ordinary LIR with explicit reference-count statements.
 Backends, the interpreter and LirImage need no knowledge of suspension.
 
+> The implementation runs the pass before ARC instead, with no ledger: a
+> review found the placement after ARC unsound. See
+> [what building it showed](09-implementation.md#where-the-implementation-departs-from-the-proposal).
+
 ### What ARC Must Publish
 
 A drop entry must know which saved values its procedure owns. ARC doesn't

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Proposal. Not adopted; nothing here is part of `design.md` |
-| Evidence | A Python model of the lowering, runtime and libraries, checked by fuzzing ([evidence](07-evidence.md)). Nothing has been built in the compiler |
+| Evidence | A Python model of the lowering, runtime and libraries, checked by fuzzing ([evidence](07-evidence.md)), and an implementation in a fork of the compiler ([what building it showed](09-implementation.md)) |
 | History | The working RFCs this was condensed from ([below](#history)) |
 
 This proposal lets Roc programs run effects concurrently without adding
@@ -56,8 +56,10 @@ permits.update!(|n| if n == 0 { Wait } else { Set(n - 1, {}) })
    should look and behave in Roc? Is it fast, friendly and functional?
 2. **The names.** Every name is a placeholder. It's probably best to discuss
    them separately, once the semantics are agreed.
-3. **The costs.** They're estimated and argued, but not measured in a
-   compiler. [Open questions](08-open-questions.md#what-it-costs) lists them.
+3. **The costs.** Pausing, spawning, shared state and atomic counts are
+   measured in a compiler ([what building it showed](09-implementation.md#what-it-costs-measured));
+   the rest are estimated and argued. [Open questions](08-open-questions.md#what-it-costs)
+   lists them.
 
 ## How to Read This
 
@@ -72,6 +74,7 @@ permits.update!(|n| if n == 0 { Wait } else { Set(n - 1, {}) })
 | Judge whether it fits the compiler | [Semantics](06-semantics.md) and [evidence](07-evidence.md) |
 | See it cover real programs | [Examples](examples.md): about forty patterns, from fan-out to Raft-style log replication |
 | Know what's unsettled | [Open questions](08-open-questions.md) |
+| Know what building it changed, and what it costs | [What building it showed](09-implementation.md) |
 
 ## The Decisions
 
@@ -82,13 +85,13 @@ builds on the ones before it.
 | | Decision | Status |
 |---|---|---|
 | 1 | [Not stackful green threads](03-decisions/01-stackful-green-threads.md): why each task doesn't get its own stack | Settled by argument, after a prototype showed it works natively |
-| 2 | [Explicit suspension](03-decisions/02-explicit-suspension.md): how tasks pause without `async` | Settled by prototype; cost argued, not measured |
+| 2 | [Explicit suspension](03-decisions/02-explicit-suspension.md): how tasks pause without `async` | Settled by prototype and implementation; pausing measured, and costlier per frame than the C estimate ([what building it showed](09-implementation.md)) |
 | 3 | [Structured tasks](03-decisions/03-structured-tasks.md): plans, `for!` loops, cancellation and supervision | Settled by prototype |
 | 4 | [One meaning per build](03-decisions/04-one-meaning-per-build.md): what happens on platforms without tasks | Settled by prototype |
 | 5 | [Reference count atomicity](03-decisions/05-refcount-atomicity.md): which counts must be atomic, decided at compile time | Settled, with parts open: cost in compiled code, edge modes |
 | 6 | [Shared state](03-decisions/06-shared-state.md): `Shared(s)` and pure updates, instead of actors or shared variables | Settled, with parts open: contention under `ParallelTasks` |
 | 7 | [Waking waiters](03-decisions/07-waking-waiters.md): which waiting task runs when the state changes | Settled by prototype, with the cost of probing open |
-| 8 | [Cycles](03-decisions/08-cycles.md): how states that hold each other are freed | Settled by prototype, with parts open: long-lived tasks, detection across roots |
+| 8 | [Cycles](03-decisions/08-cycles.md): how states that hold each other are freed | Settled by prototype, with parts open: long-lived tasks, detection across roots. Implemented without holder sets, which releases cycles later ([what building it showed](09-implementation.md)) |
 | 9 | [Queues, not channels](03-decisions/09-queues-not-channels.md): how tasks stream values to each other | Settled by argument, on primitives the prototype checks |
 | 10 | [In-place updates](03-decisions/10-in-place-updates.md): why a big state in a handle isn't copied | Settled by argument; not measured |
 
